@@ -103,6 +103,7 @@ local function run_files(n)
         cmd = run .. ".cmd",         -- requests: main player -> renderer
         res = run .. ".res",         -- results:  renderer -> main player
         out_prefix = run .. "_",     -- encoder output: <out_prefix><n>.out, one file per frame
+        conf = run .. ".conf",       -- network streams: how the player reaches the stream
     }
 end
 
@@ -674,7 +675,7 @@ end
 
 local function remove_run_files(files)
     if not files then return end
-    for _, key in ipairs({"cmd", "res", "helper"}) do os.remove(files[key]) end
+    for _, key in ipairs({"cmd", "res", "helper", "conf"}) do os.remove(files[key]) end
 end
 
 -- stop the current renderer (it also quits by itself once its command file is gone)
@@ -744,6 +745,34 @@ end
 
 local function add_if(args, name, value)
     if has_option(name) then args[#args + 1] = "--" .. name .. "=" .. value end
+end
+
+-- The renderer runs with --no-config, so a network stream that needs credentials,
+-- cookies or a proxy (e.g. a WebDAV server behind an Authorization header) would be
+-- refused. These go to it in a file rather than on the command line, where the
+-- process list would show them.
+local network_options = {"user-agent", "referrer", "cookies", "cookies-file", "http-proxy",
+                         "tls-verify", "tls-ca-file", "tls-cert-file", "tls-key-file", "network-timeout"}
+
+local function write_network_conf(path)
+    local lines = {}
+    local function add(name, value)
+        -- %length% keeps commas, quotes and spaces in the value as they are
+        if value ~= "" and not value:find("[\r\n]") then
+            lines[#lines + 1] = string.format("%s=%%%d%%%s\n", name, #value, value)
+        end
+    end
+    for _, name in ipairs(network_options) do
+        add(name, mp.get_property("options/" .. name) or "")
+    end
+    for _, field in ipairs(mp.get_property_native("options/http-header-fields") or {}) do
+        add("http-header-fields-append", field)
+    end
+    local f = io.open(path, "wb")
+    if not f then return false end
+    f:write(table.concat(lines))
+    f:close()
+    return true
 end
 
 -- Decoding in the renderer. "auto" decodes videos below 1080p on the CPU, which is
@@ -837,6 +866,9 @@ local function spawn(time)
         if o.priority ~= "" and o.priority ~= "normal" then add_if(args, "priority", o.priority) end
     end
     if platform == "darwin" then add_if(args, "macos-app-activation-policy", "accessory") end
+    if props["demuxer-via-network"] and write_network_conf(files.conf) then
+        args[#args + 1] = "--include=" .. files.conf
+    end
     args[#args + 1] = "--"
     args[#args + 1] = media_path()
 
@@ -1048,6 +1080,7 @@ local function poll_results()
                     msg.verbose("renderer decoding: " .. ((a == "no" or a == "") and "software" or a))
                 elseif what == "hello" then
                     ready = true
+                    os.remove(run.conf)  -- read at startup; don't leave credentials lying around
                     if is_windows then poke() end
                 end
                 if not run then return end
