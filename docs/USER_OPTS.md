@@ -150,6 +150,7 @@ These options apply to the default layout's panel and to the menus, tooltips, th
 | reduce_motion             | no      | accessibility: no spring or scale animations (fades stay)                                                                                        |
 | panel_radius              | 34      | corner radius of the floating panel                                                                                                              |
 | panel_margin              | 20      | distance between the floating panel and the window edges                                                                                         |
+| panel_bottom_margin       | 0       | raise the floating panel this far off the bottom edge (`0` = same as `panel_margin`); above a letterbox bar the higher of the two is used        |
 | panel_max_width           | 0       | widest the floating panel gets (`0` = always full width)                                                                                         |
 | muted_text_color          | #AEB7C4 | color of secondary text: duration, chapter title, menu details                                                                                   |
 | modern_menus              | yes     | show track, playlist, chapter and audio output lists as glass menus instead of mpv's select lists                                                |

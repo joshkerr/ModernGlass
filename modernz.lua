@@ -231,6 +231,7 @@ local user_opts = {
     reduce_motion = false,                 -- no spring and scale animations (fades stay)
     panel_radius = 34,                     -- corner radius of the floating panel
     panel_margin = 20,                     -- distance between the floating panel and the window edges
+    panel_bottom_margin = 0,               -- raise the floating panel this far off the bottom edge (0 = same as panel_margin)
     panel_max_width = 0,                   -- widest the floating panel gets (0 = always full width)
     muted_text_color = "#AEB7C4",          -- secondary text: duration, chapter title, menu details
     playlist_thumbnails = true,            -- small thumbnails beside the videos in the folder and playlist menus (made by thumbz)
@@ -4447,9 +4448,13 @@ layouts["default"] = function ()
     local d = state.osd_dimensions or {}
     local bar = 0
     if (d.h or 0) > 0 and (d.mb or 0) > 0 then
-        bar = math.max(0, math.min(d.mb * H / d.h, H - panel_h - 2 * margin))
+        bar = d.mb * H / d.h
     end
-    local py = H - margin - panel_h - bar
+    -- whichever is higher of the letterbox bar and panel_bottom_margin, in a small window
+    -- never so high that the panel leaves the top
+    local bottom = math.max(bar + margin, user_opts.panel_bottom_margin)
+    bottom = math.max(margin, math.min(bottom, H - panel_h - margin))
+    local py = H - bottom - panel_h
     local x0, x1 = px + pad_x, px + panel_w - pad_x
     local inner_w = x1 - x0
     local seek_cy = py + seek_off
@@ -4460,7 +4465,7 @@ layouts["default"] = function ()
     state.panel_rect = {x1 = px, y1 = py, x2 = px + panel_w, y2 = py + panel_h, r = radius}
 
     osc_param.areas = {}
-    osc_param.video_margins.b = (panel_h + margin + bar) / H
+    osc_param.video_margins.b = (panel_h + bottom) / H
     add_area("input", px, py, px + panel_w, py + panel_h)
     add_area("showhide", 0, get_align(-1 + (2 * user_opts.deadzonesize), py, 0, 0), W, H)
 
