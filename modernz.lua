@@ -1787,6 +1787,13 @@ vec4 hook() {
     float bend = alpha * mzg_lens * 3.2 * u * slope;
     vec2 q = clamp((p - n * bend) / HOOKED_size, vec2(0.0), vec2(1.0));
     vec3 g = MZG_C_tex(q).rgb;
+    // dispersion: glass bends blue a little more than red, so where the rim bends the
+    // picture hardest it splits into a faint colour fringe; the flat middle stays clean
+    float spread = 0.30 * bend;
+    if (spread > 0.05) {
+        g.r = MZG_C_tex(clamp((p - n * (bend - spread)) / HOOKED_size, vec2(0.0), vec2(1.0))).r;
+        g.b = MZG_C_tex(clamp((p - n * (bend + spread)) / HOOKED_size, vec2(0.0), vec2(1.0))).b;
+    }
     // menus are regular glass, frostier than the clear controls: a ring of taps widens the blur
     if (frost > 0.0) {
         vec3 ring = vec3(0.0);
